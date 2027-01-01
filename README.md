@@ -33,6 +33,16 @@ After that it updates every 6 hours, or when you press "Mettre à jour".
 
 To update the list later: `npm run publier`
 
+## See visits and clicks
+
+Your statistics are on https://abdelme.goatcounter.com
+
+- The GoatCounter script is at the end of `public/index.html`. To use another account, replace `abdelme` there.
+- Visits are counted automatically. Clicks appear as `open-concours`, `official-notice`, `apply`, `save`, `calendar` and `share`,
+  followed by the name of the concours.
+- Nothing is counted on localhost. To stop counting your own visits, open the site once in each of your browsers with
+  `#toggle-goatcounter` at the end of its address.
+
 ## Files
 
 | File | Role |
