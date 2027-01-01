@@ -47,6 +47,15 @@ const heure = (c) => (c.limite.slice(11) === '23:59' ? '' : c.limite.slice(11));
 const lienSur = (u) => (/^https?:\/\//i.test(u || '') ? u : null); // les adresses viennent d'un autre site
 const aller = (id) => $(id).scrollIntoView({ behavior: CALME ? 'auto' : 'smooth' });
 
+// --- Statistiques ---
+// GoatCounter (script en bas d'index.html) compte les visites. Ici, les clics sur un concours. Rien n'est envoyé en local.
+const compter = (action, c) => { try { window.goatcounter?.count?.({ event: true, path: `${action}: ${joli(c.titre)}, ${joli(c.admin)}`, title: `Ferme le ${date(c.limite)}` }); } catch { /* ne bloque jamais le site */ } };
+function lienCompte(action, c, props, ...enfants) {
+  const a = el('a', { target: '_blank', rel: 'noopener', ...props }, ...enfants);
+  for (const t of ['click', 'auxclick']) a.addEventListener(t, (e) => { if (e.button < 2) compter(action, c); }); // clic simple ou du milieu
+  return a;
+}
+
 // --- Adresse partageable ---
 function lireAdresse() {
   const p = new URLSearchParams(location.search), r = {};
@@ -105,7 +114,7 @@ function boutonFavori(c, texte) {
   const b = el('button', { type: 'button', className: 'garder' }, icone('etoile'), texte ? el('span') : null);
   const peindre = () => { const oui = favoris.has(c.id); b.setAttribute('aria-pressed', oui); if (texte) b.lastChild.textContent = oui ? 'Enregistré' : 'Enregistrer'; else { b.title = oui ? 'Retirer des enregistrés' : 'Enregistrer'; b.setAttribute('aria-label', `Enregistrer : ${c.titre}`); } };
   b.addEventListener('click', () => {
-    if (!favoris.delete(c.id)) favoris.add(c.id);
+    if (!favoris.delete(c.id)) { favoris.add(c.id); compter('save', c); }
     retenir('favoris', [...favoris]); peindre(); compterFavoris();
     if (texte || f.favoris) afficher();
   });
@@ -126,7 +135,7 @@ function ligne(c, avecDate, avecHeure) {
     c.specialites ? el('p', { className: 'spec', textContent: joli(c.specialites) }) : null,
     infos.length ? el('p', { className: 'infos' }, ...infos) : null,
     el('p', { className: 'nb' }, ...(c.postes ? [el('b', { textContent: nombre(c.postes) }), c.postes > 1 ? 'postes' : 'poste'] : [])),
-    lienSur(c.url) ? el('a', { className: 'officiel', href: c.url, target: '_blank', rel: 'noopener', 'aria-label': `Avis officiel : ${c.titre}` }, 'Avis officiel', icone('lien')) : null,
+    lienSur(c.url) ? lienCompte('official-notice', c, { className: 'officiel', href: c.url, 'aria-label': `Avis officiel : ${c.titre}` }, 'Avis officiel', icone('lien')) : null,
     boutonFavori(c));
 }
 
@@ -231,8 +240,8 @@ function ecrireDiplome(texte) { f.certificat = texte; Object.assign(f, lireDiplo
 function ouvrirFiche(c) {
   const d = $('fiche'), n = jours(c.limite), specs = joli(c.specialites).split(/,\s*/).filter(Boolean);
   const fermer = el('button', { type: 'button', className: 'fermer', 'aria-label': 'Fermer' }, icone('croix')); fermer.addEventListener('click', () => d.close());
-  const agenda = el('button', { type: 'button' }, icone('date'), 'Ajouter au calendrier'); agenda.addEventListener('click', () => calendrier(c));
-  const partager = el('button', { type: 'button' }, icone('partage'), 'Partager'); partager.addEventListener('click', () => partagerFiche(c));
+  const agenda = el('button', { type: 'button' }, icone('date'), 'Ajouter au calendrier'); agenda.addEventListener('click', () => { compter('calendar', c); calendrier(c); });
+  const partager = el('button', { type: 'button' }, icone('partage'), 'Partager'); partager.addEventListener('click', () => { compter('share', c); partagerFiche(c); });
   const ligneDe = (nom, ...v) => el('div', {}, el('dt', { textContent: nom }), el('dd', {}, ...v));
   d.className = `t-${c.type}${n <= 3 ? ' urgent' : ''}`;
   d.replaceChildren(el('div', { className: 'feuille' },
@@ -249,12 +258,13 @@ function ouvrirFiche(c) {
       ligneDe(specs.length > 1 ? 'Spécialités' : 'Spécialité', specs.length > 1 ? el('ul', {}, ...specs.map((s) => el('li', { textContent: s }))) : specs[0] || 'Non précisée ici, à lire dans l’avis'),
       c.note && !c.reserve ? ligneDe('À savoir', c.note) : null),
     el('div', { className: 'actions' },
-      lienSur(c.url) ? el('a', { className: 'principal', href: c.url, target: '_blank', rel: 'noopener' }, 'Lire l’avis officiel', icone('lien')) : null,
-      lienSur(c.depot) ? el('a', { href: c.depot, target: '_blank', rel: 'noopener' }, icone('depot'), 'Déposer ma candidature') : null,
+      lienSur(c.url) ? lienCompte('official-notice', c, { className: 'principal', href: c.url }, 'Lire l’avis officiel', icone('lien')) : null,
+      lienSur(c.depot) ? lienCompte('apply', c, { href: c.depot }, icone('depot'), 'Déposer ma candidature') : null,
       boutonFavori(c, true), agenda, partager)));
   if (!d.open) d.showModal();
   d.scrollTop = 0;
   history.replaceState(null, '', `${location.pathname}${location.search}#${c.id}`);
+  compter('open-concours', c);
 }
 
 function calendrier(c) {
